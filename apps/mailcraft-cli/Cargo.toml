@@ -17,6 +17,7 @@ workspace = true
 mailcraft-time = { workspace = true }
 mailcraft-model = { workspace = true }
 mailcraft-engine = { workspace = true }
+mailcraft-host = { workspace = true }
 mailcraft-mcp = { workspace = true }
 mailcraft-net = { workspace = true }
 serde_json = { workspace = true }

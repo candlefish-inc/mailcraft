@@ -248,16 +248,38 @@ fn sync_graph(s: &mut Session, account: mailcraft_model::Id, path: &str) -> Resu
                 let built_in = option_env!("MAILCRAFT_MS_CLIENT_ID").unwrap_or_default().to_string();
                 oauth.client_id = std::env::var("MAILCRAFT_MS_CLIENT_ID").unwrap_or(built_in);
             }
-            let open = |url: &str| eprintln!("sync: open this page in a browser to sign in:\n{url}");
-            let cancel = std::sync::atomic::AtomicBool::new(false);
-            let resource = mailcraft_net::oauth::Resource::GraphMail;
-            let signed = mailcraft_net::oauth::sign_in_for(&oauth, &hint, &open, &cancel, resource).map_err(|e| format!("sync: {e}"))?;
-            // (Whoever signs in has to be the account that reads it: a shared mailbox's owner. Nothing
-            // of somebody else's sign-in is used, not even to renew it.)
-            let username = s.mailbox.account(signer).map(|a| a.username.clone()).unwrap_or_default();
-            if signed.someone_else(&hint, &username) {
-                return Err(SOMEONE_ELSE.to_string().into());
-            }
+            let file_store = mailcraft_host::file_store::FileSecretStore::from_env_or_default();
+            let stored_refresh = file_store
+                .as_ref()
+                .and_then(|st| s.mailbox.account(signer).and_then(|acct| mailcraft_host::file_store::lookup_account_secret(st, "refresh", acct)));
+            let signed = match stored_refresh {
+                Some(ref_tok) => {
+                    let renewed = mailcraft_net::oauth::refresh_graph_mail(&oauth, &ref_tok).map_err(|e| format!("sync: {e}"))?;
+                    if let (Some(st), Some(acct)) = (&file_store, s.mailbox.account(signer))
+                        && !renewed.tokens.refresh.is_empty()
+                        && renewed.tokens.refresh != ref_tok
+                    {
+                        let _ = mailcraft_host::SecretStore::set(st, &mailcraft_host::secret_key("refresh", acct), &renewed.tokens.refresh);
+                    }
+                    renewed.tokens
+                }
+                None => {
+                    let open = |url: &str| eprintln!("sync: open this page in a browser to sign in:\n{url}");
+                    let cancel = std::sync::atomic::AtomicBool::new(false);
+                    let resource = mailcraft_net::oauth::Resource::GraphMail;
+                    let signed = mailcraft_net::oauth::sign_in_for(&oauth, &hint, &open, &cancel, resource).map_err(|e| format!("sync: {e}"))?;
+                    let username = s.mailbox.account(signer).map(|a| a.username.clone()).unwrap_or_default();
+                    if signed.someone_else(&hint, &username) {
+                        return Err(SOMEONE_ELSE.to_string().into());
+                    }
+                    if let (Some(st), Some(acct)) = (&file_store, s.mailbox.account(signer))
+                        && !signed.refresh.is_empty()
+                    {
+                        let _ = mailcraft_host::SecretStore::set(st, &mailcraft_host::secret_key("refresh", acct), &signed.refresh);
+                    }
+                    signed
+                }
+            };
             // A shared mailbox's token is asked for with what reading it takes, and sending from it
             // when something waits in its Outbox (a sign-in's page asks for both with the rest).
             let tokens = if request.shared {
@@ -615,40 +637,92 @@ fn run(args: &[String]) -> Result<(), Failure> {
                                 };
                                 oauth.client_id = std::env::var(variable).unwrap_or_else(|_| built_in.to_string());
                             }
-                            let open = |url: &str| {
-                                eprintln!(
-                                    "sync: open this page in a browser to sign in:
+                            let file_store = mailcraft_host::file_store::FileSecretStore::from_env_or_default();
+                            let stored_refresh = file_store
+                                .as_ref()
+                                .and_then(|st| mailcraft_host::file_store::lookup_account_secret(st, "refresh", &request.account));
+                            let tokens = match stored_refresh {
+                                Some(ref_tok) => {
+                                    let refreshed = match oauth.provider {
+                                        mailcraft_model::OAuthProvider::Microsoft => mailcraft_net::oauth::refresh(&oauth, &ref_tok),
+                                        mailcraft_model::OAuthProvider::Google => {
+                                            let default = option_env!("MAILCRAFT_GOOGLE_CLIENT_SECRET").unwrap_or_default();
+                                            let secret =
+                                                std::env::var("MAILCRAFT_GOOGLE_CLIENT_SECRET").unwrap_or_else(|_| default.to_string());
+                                            mailcraft_net::oauth::refresh_google_at(
+                                                &mailcraft_net::oauth::Endpoints::of(&oauth),
+                                                &oauth,
+                                                &secret,
+                                                &ref_tok,
+                                            )
+                                        }
+                                    }
+                                    .map_err(|e| format!("sync: {e}"))?;
+                                    if let Some(st) = &file_store
+                                        && !refreshed.refresh.is_empty()
+                                        && refreshed.refresh != ref_tok
+                                    {
+                                        let _ = mailcraft_host::SecretStore::set(
+                                            st,
+                                            &mailcraft_host::secret_key("refresh", &request.account),
+                                            &refreshed.refresh,
+                                        );
+                                    }
+                                    refreshed
+                                }
+                                None => {
+                                    let open = |url: &str| {
+                                        eprintln!(
+                                            "sync: open this page in a browser to sign in:
 {url}"
-                                )
-                            };
-                            let cancel = std::sync::atomic::AtomicBool::new(false);
-                            let signed_in = match oauth.provider {
-                                mailcraft_model::OAuthProvider::Microsoft => {
-                                    mailcraft_net::oauth::sign_in(&oauth, &request.account.email, &open, &cancel)
+                                        )
+                                    };
+                                    let cancel = std::sync::atomic::AtomicBool::new(false);
+                                    let signed_in = match oauth.provider {
+                                        mailcraft_model::OAuthProvider::Microsoft => {
+                                            mailcraft_net::oauth::sign_in(&oauth, &request.account.email, &open, &cancel)
+                                        }
+                                        mailcraft_model::OAuthProvider::Google => {
+                                            let default = option_env!("MAILCRAFT_GOOGLE_CLIENT_SECRET").unwrap_or_default();
+                                            let secret =
+                                                std::env::var("MAILCRAFT_GOOGLE_CLIENT_SECRET").unwrap_or_else(|_| default.to_string());
+                                            mailcraft_net::oauth::sign_in_google_at(
+                                                &mailcraft_net::oauth::Endpoints::of(&oauth),
+                                                &oauth,
+                                                &secret,
+                                                &request.account.email,
+                                                &open,
+                                                &cancel,
+                                            )
+                                        }
+                                    };
+                                    let tokens = signed_in.map_err(|e| format!("sync: {e}"))?;
+                                    if tokens.someone_else(&request.account.email, &request.account.username) {
+                                        return Err(SOMEONE_ELSE.to_string().into());
+                                    }
+                                    if let Some(st) = &file_store
+                                        && !tokens.refresh.is_empty()
+                                    {
+                                        let _ = mailcraft_host::SecretStore::set(
+                                            st,
+                                            &mailcraft_host::secret_key("refresh", &request.account),
+                                            &tokens.refresh,
+                                        );
+                                    }
+                                    tokens
                                 }
-                                mailcraft_model::OAuthProvider::Google => {
-                                    let default = option_env!("MAILCRAFT_GOOGLE_CLIENT_SECRET").unwrap_or_default();
-                                    let secret = std::env::var("MAILCRAFT_GOOGLE_CLIENT_SECRET").unwrap_or_else(|_| default.to_string());
-                                    mailcraft_net::oauth::sign_in_google_at(
-                                        &mailcraft_net::oauth::Endpoints::of(&oauth),
-                                        &oauth,
-                                        &secret,
-                                        &request.account.email,
-                                        &open,
-                                        &cancel,
-                                    )
-                                }
                             };
-                            let tokens = signed_in.map_err(|e| format!("sync: {e}"))?;
-                            if tokens.someone_else(&request.account.email, &request.account.username) {
-                                return Err(SOMEONE_ELSE.to_string().into());
-                            }
                             tokens.access
                         }
                     };
                 }
                 None => {
-                    request.password = std::env::var("MAILCRAFT_PASSWORD").map_err(|_| "sync: set MAILCRAFT_PASSWORD to the account's password")?
+                    request.password = match std::env::var("MAILCRAFT_PASSWORD") {
+                        Ok(pw) => pw,
+                        Err(_) => mailcraft_host::file_store::FileSecretStore::from_env_or_default()
+                            .and_then(|st| mailcraft_host::file_store::lookup_account_secret(&st, "password", &request.account))
+                            .ok_or("sync: set MAILCRAFT_PASSWORD to the account's password")?,
+                    };
                 }
             }
             let result = mailcraft_net::sync(&request);

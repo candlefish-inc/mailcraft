@@ -11,15 +11,54 @@
 
 use mailcraft_host::SecretStore;
 
-/// The store on systems that have one.
+/// The store on systems that have one, preferring an owner-only (`0600`) file store when
+/// `MAILCRAFT_CREDENTIALS_FILE` or `~/.config/candlefish/mailcraft/credentials.json` is present.
 pub fn store() -> Option<std::sync::Arc<dyn SecretStore>> {
+    let file = mailcraft_host::file_store::FileSecretStore::from_env_or_default();
     #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux", target_os = "freebsd"))]
     {
-        Some(std::sync::Arc::new(os::OsStore::default()))
+        let os_store: std::sync::Arc<dyn SecretStore> = std::sync::Arc::new(os::OsStore::default());
+        return match file {
+            Some(file) => Some(std::sync::Arc::new(FileFirstStore { file, fallback: os_store })),
+            None => Some(os_store),
+        };
     }
     #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux", target_os = "freebsd")))]
     {
-        None
+        file.map(|f| -> std::sync::Arc<dyn SecretStore> { std::sync::Arc::new(f) })
+    }
+}
+
+struct FileFirstStore {
+    file: mailcraft_host::file_store::FileSecretStore,
+    fallback: std::sync::Arc<dyn SecretStore>,
+}
+
+impl SecretStore for FileFirstStore {
+    fn get(&self, key: &str) -> Option<String> {
+        self.file.get(key).or_else(|| self.fallback.get(key))
+    }
+
+    fn read(&self, key: &str) -> Result<Option<String>, mailcraft_host::SecretError> {
+        match self.file.read(key)? {
+            Some(secret) => Ok(Some(secret)),
+            None => self.fallback.read(key),
+        }
+    }
+
+    fn set(&self, key: &str, secret: &str) -> Result<(), mailcraft_host::SecretError> {
+        self.file.set(key, secret)
+    }
+
+    fn delete(&self, key: &str) {
+        self.file.delete(key);
+        self.fallback.delete(key);
+    }
+
+    fn remove(&self, key: &str) -> Result<(), mailcraft_host::SecretError> {
+        self.file.remove(key)?;
+        let _ = self.fallback.remove(key);
+        Ok(())
     }
 }
 

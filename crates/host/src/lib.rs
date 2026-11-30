@@ -13,6 +13,10 @@ mod calendar_job_tests;
 pub mod fetch;
 #[cfg(test)]
 mod fetch_tests;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod file_store;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod file_store_tests;
 pub mod graph;
 pub mod init;
 #[cfg(test)]
