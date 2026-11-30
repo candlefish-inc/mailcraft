@@ -8876,6 +8876,11 @@ msgstr "E-Mails gelangen nur aus dem eigenen Postfach in ein Onlinearchiv: Versc
 msgid "Mail in Junk E-mail still asks first. File › Options turns this off again."
 msgstr "E-Mails in Junk-E-Mail fragen weiterhin zuerst. Datei › Optionen schaltet dies wieder aus."
 
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+msgid "Mail in [Gmail]/All Mail that is not in Inbox, Sent, Drafts, Trash or Spam appears in Archive."
+msgstr ""
+
 #. what a command says
 #: crates/model/src/mailbox.rs
 #, fuzzy
@@ -15670,6 +15675,11 @@ msgstr "Desktopbenachrichtigung bei neuen E-Mails anzeigen"
 #, fuzzy
 msgid "Show a notification when a calendar or task reminder falls due, even when the app is closed. Off, none is shown; the reminders themselves stay in the calendar and in Tasks."
 msgstr "Zeigt eine Benachrichtigung, wenn eine Kalender- oder Aufgabenerinnerung fällig wird, auch wenn die App geschlossen ist. Aus: keine Benachrichtigung; die Erinnerungen bleiben im Kalender und in den Aufgaben."
+
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+msgid "Show archived mail from Gmail's All Mail in Archive"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/forms.rs

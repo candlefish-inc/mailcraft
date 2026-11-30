@@ -9441,6 +9441,11 @@ msgstr "Poczta trafia do archiwum online tylko z własnej skrzynki: najpierw prz
 msgid "Mail in Junk E-mail still asks first. File › Options turns this off again."
 msgstr "Poczta w folderze Wiadomości-śmieci nadal najpierw pyta. Plik › Opcje ponownie to wyłącza."
 
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+msgid "Mail in [Gmail]/All Mail that is not in Inbox, Sent, Drafts, Trash or Spam appears in Archive."
+msgstr ""
+
 #. what a command says
 #: crates/model/src/mailbox.rs
 #, fuzzy
@@ -16639,6 +16644,11 @@ msgstr "Pokazuj alert na pulpicie po nadejściu nowej poczty"
 #, fuzzy
 msgid "Show a notification when a calendar or task reminder falls due, even when the app is closed. Off, none is shown; the reminders themselves stay in the calendar and in Tasks."
 msgstr "Pokazuj powiadomienie, gdy nadejdzie czas przypomnienia z kalendarza lub zadania, także gdy aplikacja jest zamknięta. Gdy wyłączone, żadne nie jest pokazywane; same przypomnienia pozostają w kalendarzu i w Zadaniach."
+
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+msgid "Show archived mail from Gmail's All Mail in Archive"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/forms.rs

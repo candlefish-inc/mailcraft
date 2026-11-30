@@ -9402,6 +9402,11 @@ msgstr "邮件只能从其所属邮箱进入在线存档：请先将其移到该
 msgid "Mail in Junk E-mail still asks first. File › Options turns this off again."
 msgstr "垃圾邮件中的邮件仍须逐封询问。可在“文件 › 选项”中关闭此功能。"
 
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+msgid "Mail in [Gmail]/All Mail that is not in Inbox, Sent, Drafts, Trash or Spam appears in Archive."
+msgstr ""
+
 #. what a command says
 #: crates/model/src/mailbox.rs
 #, fuzzy
@@ -16580,6 +16585,11 @@ msgstr "新邮件到达时显示桌面通知"
 #, fuzzy
 msgid "Show a notification when a calendar or task reminder falls due, even when the app is closed. Off, none is shown; the reminders themselves stay in the calendar and in Tasks."
 msgstr "日历或任务提醒到期时显示通知，即使应用已关闭。关闭后不显示通知；提醒仍保留在日历和任务中。"
+
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+msgid "Show archived mail from Gmail's All Mail in Archive"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/forms.rs

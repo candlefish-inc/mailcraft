@@ -9404,6 +9404,11 @@ msgstr "Az online archívumba csak a saját postafiókjából kerülhet levél: 
 msgid "Mail in Junk E-mail still asks first. File › Options turns this off again."
 msgstr "A junk e-mailben lévő levelek még mindig kérdezik először. Fájl › A beállítások újra kikapcsolják ezt."
 
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+msgid "Mail in [Gmail]/All Mail that is not in Inbox, Sent, Drafts, Trash or Spam appears in Archive."
+msgstr ""
+
 #. what a command says
 #: crates/model/src/mailbox.rs
 #, fuzzy
@@ -16581,6 +16586,11 @@ msgstr "Asztali értesítés új levél érkezésekor"
 #, fuzzy
 msgid "Show a notification when a calendar or task reminder falls due, even when the app is closed. Off, none is shown; the reminders themselves stay in the calendar and in Tasks."
 msgstr "Értesítést jelenít meg, amikor egy naptár- vagy feladatemlékeztető esedékessé válik, akkor is, ha az alkalmazás be van zárva. Kikapcsolva nem jelenik meg értesítés; az emlékeztetők megmaradnak a naptárban és a Feladatokban."
+
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+msgid "Show archived mail from Gmail's All Mail in Archive"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/forms.rs

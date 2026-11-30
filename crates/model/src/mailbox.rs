@@ -587,6 +587,10 @@ pub struct Account {
     /// Inbox is told of, as for any account.
     #[serde(skip_serializing_if = "is_false", deserialize_with = "crate::sync::lenient_or_default")]
     pub alert_primary_only: bool,
+    /// For a Gmail account: messages in `[Gmail]/All Mail` that are not in Inbox, Sent, Drafts,
+    /// Trash or Spam are synced into the local `Archive` folder. Off unless turned on.
+    #[serde(skip_serializing_if = "is_false", deserialize_with = "crate::sync::lenient_or_default")]
+    pub show_gmail_all_mail: bool,
     /// How it Digitally signs its mail (#30 R16): the key it signs with and whether always.
     /// Nothing set for a new account and in a file from before there was any.
     #[serde(skip_serializing_if = "crate::signing::AccountSigning::is_default", deserialize_with = "crate::sync::lenient_or_default")]

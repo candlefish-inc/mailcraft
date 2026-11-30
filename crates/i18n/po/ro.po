@@ -9437,6 +9437,11 @@ msgstr "Mesajele intră într-o arhivă online doar din propria cutie poștală:
 msgid "Mail in Junk E-mail still asks first. File › Options turns this off again."
 msgstr "E-mailurile din E-mail nedorit tot cer întâi confirmarea. Fișier › Opțiuni oprește din nou această opțiune."
 
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+msgid "Mail in [Gmail]/All Mail that is not in Inbox, Sent, Drafts, Trash or Spam appears in Archive."
+msgstr ""
+
 #. what a command says
 #: crates/model/src/mailbox.rs
 #, fuzzy
@@ -16635,6 +16640,11 @@ msgstr "Afișați o alertă pe desktop când sosește un e-mail nou"
 #, fuzzy
 msgid "Show a notification when a calendar or task reminder falls due, even when the app is closed. Off, none is shown; the reminders themselves stay in the calendar and in Tasks."
 msgstr "Afișează o notificare când scade un memento din calendar sau al unei activități, chiar și cu aplicația închisă. Dezactivat, nu se afișează niciuna; mementourile rămân în calendar și în Activități."
+
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+msgid "Show archived mail from Gmail's All Mail in Archive"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/forms.rs

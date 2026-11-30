@@ -9439,6 +9439,11 @@ msgstr "Pošta se do online archivu dostane jen z vlastní poštovní schránky:
 msgid "Mail in Junk E-mail still asks first. File › Options turns this off again."
 msgstr "U pošty v Nevyžádané poště se stále nejdřív ptá. Soubor › Možnosti to zase vypne."
 
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+msgid "Mail in [Gmail]/All Mail that is not in Inbox, Sent, Drafts, Trash or Spam appears in Archive."
+msgstr ""
+
 #. what a command says
 #: crates/model/src/mailbox.rs
 #, fuzzy
@@ -16637,6 +16642,11 @@ msgstr "Zobrazovat upozornění na ploše při příchodu nové pošty"
 #, fuzzy
 msgid "Show a notification when a calendar or task reminder falls due, even when the app is closed. Off, none is shown; the reminders themselves stay in the calendar and in Tasks."
 msgstr "Zobrazit oznámení, když nastane připomenutí kalendáře nebo úkolu, i když je aplikace zavřená. Při vypnutí se žádné nezobrazí; samotná připomenutí zůstanou v kalendáři a v Úkolech."
+
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+msgid "Show archived mail from Gmail's All Mail in Archive"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/forms.rs

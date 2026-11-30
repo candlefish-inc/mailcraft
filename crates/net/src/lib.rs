@@ -92,6 +92,9 @@ mod fake;
 #[cfg(test)]
 #[cfg(not(target_arch = "wasm32"))]
 mod tests;
+#[cfg(test)]
+#[cfg(not(target_arch = "wasm32"))]
+mod gmail_all_mail_tests;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use native::*;

@@ -9405,6 +9405,11 @@ msgstr "オンライン アーカイブには、そのメールボックスの�
 msgid "Mail in Junk E-mail still asks first. File › Options turns this off again."
 msgstr "迷惑メール内のメールは、引き続き先に確認します。ファイル › オプション で再び無効にできます。"
 
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+msgid "Mail in [Gmail]/All Mail that is not in Inbox, Sent, Drafts, Trash or Spam appears in Archive."
+msgstr ""
+
 #. what a command says
 #: crates/model/src/mailbox.rs
 #, fuzzy
@@ -16589,6 +16594,11 @@ msgstr "新着メールの受信時にデスクトップ通知を表示する"
 #, fuzzy
 msgid "Show a notification when a calendar or task reminder falls due, even when the app is closed. Off, none is shown; the reminders themselves stay in the calendar and in Tasks."
 msgstr "予定表やタスクのアラームの時刻になると、アプリを閉じていても通知を表示します。オフにすると通知は表示されませんが、アラーム自体は予定表とタスクに残ります。"
+
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+msgid "Show archived mail from Gmail's All Mail in Archive"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/forms.rs

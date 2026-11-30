@@ -9423,6 +9423,11 @@ msgstr "ფოსტა ონლაინ არქივში მხოლო
 msgid "Mail in Junk E-mail still asks first. File › Options turns this off again."
 msgstr "„არასასურველ ფოსტაში“ მოხვედრილი ფოსტა მაინც ჯერ გეკითხებათ. „ფაილი › პარამეტრები“ ამას ისევ გამორთავს."
 
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+msgid "Mail in [Gmail]/All Mail that is not in Inbox, Sent, Drafts, Trash or Spam appears in Archive."
+msgstr ""
+
 #. what a command says
 #: crates/model/src/mailbox.rs
 #, fuzzy
@@ -16614,6 +16619,11 @@ msgstr "ახალი ფოსტის მოსვლისას სამ
 #, fuzzy
 msgid "Show a notification when a calendar or task reminder falls due, even when the app is closed. Off, none is shown; the reminders themselves stay in the calendar and in Tasks."
 msgstr "შეტყობინების ჩვენება, როცა კალენდრის ან დავალების შეხსენების დრო დგება, მაშინაც კი, როცა აპლიკაცია დახურულია. გამორთულის შემთხვევაში შეტყობინება არ ჩანს; თავად შეხსენებები კალენდარსა და „დავალებებში“ რჩება."
+
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+msgid "Show archived mail from Gmail's All Mail in Archive"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/forms.rs

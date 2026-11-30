@@ -13,9 +13,14 @@ pub(crate) fn selectable(mailbox: &Mailbox) -> bool {
 }
 
 /// Whether the mailbox only shows messages that live in other mailboxes (Gmail's "All Mail",
-/// "Starred" and "Important"): downloading it would bring every message twice.
-fn is_view(mailbox: &Mailbox) -> bool {
-    ["\\All", "\\Flagged", "\\Important"].iter().any(|flag| mailbox.has_flag(flag))
+/// "Starred" and "Important"): downloading it would bring every message twice unless `\All` is
+/// explicitly filtered into `Archive` (`include_all_mail`).
+fn is_view(mailbox: &Mailbox, include_all_mail: bool) -> bool {
+    if include_all_mail {
+        ["\\Flagged", "\\Important"].iter().any(|flag| mailbox.has_flag(flag))
+    } else {
+        ["\\All", "\\Flagged", "\\Important"].iter().any(|flag| mailbox.has_flag(flag))
+    }
 }
 
 pub(crate) fn is_inbox(mailbox: &Mailbox) -> bool {
@@ -23,17 +28,21 @@ pub(crate) fn is_inbox(mailbox: &Mailbox) -> bool {
 }
 
 /// The kind the server says the mailbox is.
-fn kind_from_flags(mailbox: &Mailbox) -> Option<FolderKind> {
-    [
+fn kind_from_flags(mailbox: &Mailbox, include_all_mail: bool) -> Option<FolderKind> {
+    let base = [
         ("\\Sent", FolderKind::Sent),
         ("\\Drafts", FolderKind::Drafts),
         ("\\Trash", FolderKind::Deleted),
         ("\\Junk", FolderKind::Junk),
         ("\\Archive", FolderKind::Archive),
-    ]
-    .into_iter()
-    .find(|(flag, _)| mailbox.has_flag(flag))
-    .map(|(_, kind)| kind)
+    ];
+    if let Some((_, kind)) = base.into_iter().find(|(flag, _)| mailbox.has_flag(flag)) {
+        return Some(kind);
+    }
+    if include_all_mail && mailbox.has_flag("\\All") {
+        return Some(FolderKind::Archive);
+    }
+    None
 }
 
 /// The kind a mailbox's name suggests, at the top level or directly under the Inbox (where
@@ -66,7 +75,12 @@ pub(crate) fn remote_name(mailbox: &Mailbox) -> String {
 /// already `tied` to (so a folder doesn't change its job because the server grew another
 /// candidate), else the one the server flags, else the first with a well-known name.
 pub(crate) fn plan<'a>(mailboxes: &'a [Mailbox], tied: &[(&str, FolderKind)]) -> Vec<(&'a Mailbox, FolderKind)> {
-    let mut plan: Vec<(&Mailbox, FolderKind)> = mailboxes.iter().filter(|m| selectable(m) && !is_view(m)).map(|m| (m, FolderKind::Custom)).collect();
+    plan_with(mailboxes, tied, false)
+}
+
+pub(crate) fn plan_with<'a>(mailboxes: &'a [Mailbox], tied: &[(&str, FolderKind)], include_all_mail: bool) -> Vec<(&'a Mailbox, FolderKind)> {
+    let mut plan: Vec<(&Mailbox, FolderKind)> =
+        mailboxes.iter().filter(|m| selectable(m) && !is_view(m, include_all_mail)).map(|m| (m, FolderKind::Custom)).collect();
     let mut taken: Vec<FolderKind> = vec![FolderKind::Custom, FolderKind::Outbox];
     let mut give = |guess: &dyn Fn(&Mailbox) -> Option<FolderKind>| {
         for (mailbox, kind) in &mut plan {
@@ -87,8 +101,12 @@ pub(crate) fn plan<'a>(mailboxes: &'a [Mailbox], tied: &[(&str, FolderKind)]) ->
         ties.entry(*remote).or_insert(*kind);
     }
     give(&|m| ties.get(remote_name(m).as_str()).copied());
-    give(&kind_from_flags);
+    give(&|m| kind_from_flags(m, include_all_mail));
     give(&kind_from_name);
+    if include_all_mail {
+        // Never keep `\All` as an unfiltered Custom folder if another mailbox already took Archive.
+        plan.retain(|(m, kind)| !m.has_flag("\\All") || *kind == FolderKind::Archive);
+    }
     // The Inbox first, then the other standard folders, then the rest, each group in the server's order.
     plan.sort_by_key(|(_, kind)| match kind {
         FolderKind::Inbox => 0,

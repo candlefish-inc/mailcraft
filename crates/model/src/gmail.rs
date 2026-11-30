@@ -163,6 +163,16 @@ pub fn is_gmail_host(host: &str) -> bool {
     ["gmail.com", "googlemail.com"].iter().any(|domain| host == *domain || host.strip_suffix(domain).is_some_and(|rest| rest.ends_with('.')))
 }
 
+/// Whether a Gmail `X-GM-LABELS` entry places the message in one of Gmail's standard non-archive
+/// folders (`\Inbox`, `\Sent`, `\Draft` / `\Drafts`, `\Trash`, `\Junk` / `\Spam`), so that it is
+/// not an archived-only message in `[Gmail]/All Mail`.
+pub fn is_gmail_non_archive_system_label(label: &str) -> bool {
+    let trimmed = label.trim();
+    ["\\Inbox", "\\Sent", "\\Draft", "\\Drafts", "\\Trash", "\\Junk", "\\Spam"]
+        .iter()
+        .any(|sys| trimmed.eq_ignore_ascii_case(sys))
+}
+
 impl Account {
     /// Whether the account's mail is on Gmail's servers (its incoming server is Gmail's), personal
     /// or Google Workspace, signed in with Google or with an app password: the accounts whose
@@ -175,6 +185,12 @@ impl Account {
     /// any (#911): a Gmail account whose owner didn't turn them off.
     pub fn shows_gmail_categories(&self) -> bool {
         self.is_gmail() && !self.hide_gmail_categories
+    }
+
+    /// Whether `[Gmail]/All Mail` archived messages (those outside Inbox, Sent, Drafts, Trash and
+    /// Spam) are synchronised into the account's `Archive` folder.
+    pub fn shows_gmail_all_mail(&self) -> bool {
+        self.is_gmail() && self.show_gmail_all_mail
     }
 
     /// Whether mail of the account's Inbox can be moved between Gmail's categories (#911): a Gmail

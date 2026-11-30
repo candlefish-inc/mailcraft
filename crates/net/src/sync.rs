@@ -682,8 +682,13 @@ fn turn(kind: FolderKind) -> u8 {
 /// server's order within that). An Exchange mailbox's folders for other things than mail are
 /// left out, unless a folder here follows one already (`tied`): what the owner has been shown
 /// doesn't stop being looked after.
+#[cfg_attr(not(test), allow(dead_code))]
 fn planned<'a>(mailboxes: &'a [Mailbox], tied: &[(&str, FolderKind)], microsoft: bool) -> Vec<(&'a Mailbox, FolderKind)> {
-    let mut plan = kinds::plan(mailboxes, tied);
+    planned_with(mailboxes, tied, microsoft, false)
+}
+
+fn planned_with<'a>(mailboxes: &'a [Mailbox], tied: &[(&str, FolderKind)], microsoft: bool, include_all_mail: bool) -> Vec<(&'a Mailbox, FolderKind)> {
+    let mut plan = kinds::plan_with(mailboxes, tied, include_all_mail);
     if is_exchange(mailboxes, microsoft) {
         let followed: HashSet<&str> = tied.iter().map(|(remote, _)| *remote).collect();
         plan.retain(|(mailbox, _)| {
@@ -790,7 +795,8 @@ fn exchange<'a>(run: &mut Run<'a>, sent: &[Message], host: Host) -> Option<Imap<
     };
     // Folders that already follow a server mailbox keep their job.
     let tied: Vec<(&str, FolderKind)> = request.folders.iter().filter(|f| !f.remote.is_empty()).map(|f| (f.remote.as_str(), f.kind)).collect();
-    let plan = planned(&mailboxes, &tied, host.microsoft);
+    let include_all_mail = host.gmail && request.account.show_gmail_all_mail;
+    let plan = planned_with(&mailboxes, &tied, host.microsoft, include_all_mail);
     if let Some(said) = left_out(&plan, dropped > 0) {
         run.out.problem(said);
     }
@@ -853,8 +859,10 @@ fn exchange<'a>(run: &mut Run<'a>, sent: &[Message], host: Host) -> Option<Imap<
         let state = states.get(&remote, kind).filter(|state| claimed.insert(state.id));
         let arrived = arrived.get(&remote).map_or(&[][..], Vec::as_slice);
         let gmail = host.gmail && kind == FolderKind::Inbox;
+        let gmail_archive = include_all_mail && mailbox.has_flag("\\All") && kind == FolderKind::Archive;
         let status = statuses.get(&remote).copied();
         if let (Some(state), Some(status)) = (state, status)
+            && !gmail_archive
             && unchanged(state, status, request.max_per_folder)
             && !state.failing.values().any(|tries| *tries < MAX_TRIES)
             && arrived.is_empty()
@@ -873,6 +881,7 @@ fn exchange<'a>(run: &mut Run<'a>, sent: &[Message], host: Host) -> Option<Imap<
             arrived,
             place: (at + 1, count),
             gmail,
+            gmail_archive,
             labels: host.gmail,
             status,
         };
@@ -910,6 +919,7 @@ fn inbox_first<'r>(run: &mut Run<'r>, imap: &mut Imap<Stream<'r>>, states: &Stat
         arrived: &[],
         place: (1, 1),
         gmail: host.gmail,
+        gmail_archive: false,
         labels: host.gmail,
         status: None,
     };
@@ -1194,6 +1204,9 @@ struct FolderSync<'a> {
     place: (usize, usize),
     /// It is a Gmail account's Inbox: Gmail's categories and ids of its messages are read too (#911).
     gmail: bool,
+    /// It is `[Gmail]/All Mail` read as the local `Archive` folder: messages whose `X-GM-LABELS`
+    /// place them in Inbox, Sent, Drafts, Trash or Spam are excluded so only archived mail appears.
+    gmail_archive: bool,
     /// It is a folder of a Gmail account: Gmail's labels of its messages are read with their
     /// flags (`X-GM-LABELS`, #1153), in the same command.
     labels: bool,
@@ -1258,7 +1271,20 @@ impl FolderSync<'_> {
         }
         let highest = listed.iter().map(|m| m.uid).max();
         // Messages marked as deleted are on their way out; like other mail programs, we don't show them.
-        let present: BTreeMap<u32, &Fetched> = listed.iter().filter(|m| !has(&m.flags, "\\Deleted")).map(|m| (m.uid, m)).collect();
+        // In `[Gmail]/All Mail` synced as `Archive`, messages still carrying a standard container
+        // label (`\Inbox`, `\Sent`, `\Drafts`, `\Trash`, `\Junk`) belong to those folders instead.
+        let present: BTreeMap<u32, &Fetched> = listed
+            .iter()
+            .filter(|m| {
+                !has(&m.flags, "\\Deleted")
+                    && (!self.gmail_archive
+                        || !m
+                            .gmail_labels
+                            .as_deref()
+                            .is_some_and(|labels| labels.iter().any(|l| mailcraft_model::gmail::is_gmail_non_archive_system_label(l))))
+            })
+            .map(|m| (m.uid, m))
+            .collect();
         let mut alive = true;
         // Gmail's categories, before any message comes down, so that each comes with its own.
         let sorted = if self.gmail { self.gmail_sort(imap, &listed, &present, run, &mut alive) } else { None };
@@ -1276,7 +1302,9 @@ impl FolderSync<'_> {
             .filter(|uid| {
                 // Numbered anew, what was counted of the old numbers means nothing (#1581).
                 let counted = !reset && self.failing(*uid);
-                (*uid > uid_seen || *uid < uid_from || counted) && !known.contains(uid) && (reset || !self.given_up(*uid))
+                (*uid > uid_seen || *uid < uid_from || counted || self.gmail_archive)
+                    && !known.contains(uid)
+                    && (reset || !self.given_up(*uid))
             })
             .collect();
         // How far the mailbox is read while messages are still to come.

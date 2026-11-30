@@ -9421,6 +9421,11 @@ msgstr "Só se move e-mail para um arquivo online a partir da sua própria caixa
 msgid "Mail in Junk E-mail still asks first. File › Options turns this off again."
 msgstr "E-mail no Lixo Eletrônico ainda pergunta primeiro. Ficheiro › Opções desliga isto de novo."
 
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+msgid "Mail in [Gmail]/All Mail that is not in Inbox, Sent, Drafts, Trash or Spam appears in Archive."
+msgstr ""
+
 #. what a command says
 #: crates/model/src/mailbox.rs
 #, fuzzy
@@ -16612,6 +16617,11 @@ msgstr "Mostrar alerta no ambiente de trabalho quando chegar e-mail novo"
 #, fuzzy
 msgid "Show a notification when a calendar or task reminder falls due, even when the app is closed. Off, none is shown; the reminders themselves stay in the calendar and in Tasks."
 msgstr "Mostrar uma notificação quando um lembrete de calendário ou tarefa vencer, mesmo com o app fechado. Desligado, nenhuma é mostrada; os lembretes em si ficam no calendário e em Tarefas."
+
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+msgid "Show archived mail from Gmail's All Mail in Archive"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/forms.rs

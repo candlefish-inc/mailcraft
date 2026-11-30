@@ -426,17 +426,18 @@ struct Editing {
     baseline: Map<String, Value>,
 }
 
-/// The two switches of a Gmail account's settings (#911), each as it was and as its box has it now.
+/// The switches of a Gmail account's settings (#911), each as it was and as its box has it now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct GmailSwitches {
     show: (bool, bool),
     primary_only: (bool, bool),
+    all_mail: (bool, bool),
 }
 
 impl GmailSwitches {
-    /// Whether either was changed.
+    /// Whether any switch was changed.
     fn changed(self) -> bool {
-        self.show.0 != self.show.1 || self.primary_only.0 != self.primary_only.1
+        self.show.0 != self.show.1 || self.primary_only.0 != self.primary_only.1 || self.all_mail.0 != self.all_mail.1
     }
 }
 
@@ -755,8 +756,8 @@ impl AccountSetup {
         }
         w.senders = senders::Senders::of(a);
         if a.is_gmail() {
-            let (show, primary) = (!a.hide_gmail_categories, a.alert_primary_only);
-            w.gmail = Some(GmailSwitches { show: (show, show), primary_only: (primary, primary) });
+            let (show, primary, all_mail) = (!a.hide_gmail_categories, a.alert_primary_only, a.show_gmail_all_mail);
+            w.gmail = Some(GmailSwitches { show: (show, show), primary_only: (primary, primary), all_mail: (all_mail, all_mail) });
         }
         w.graph = a.kind == AccountKind::Microsoft;
         w.newer = a.kind == AccountKind::Unknown;
@@ -1722,12 +1723,21 @@ impl AccountSetup {
             self.color = Some((color, color));
         }
         if let Some(gmail) = self.gmail.filter(|g| g.changed()) {
-            let params = json!({"id": id, "showGmailCategories": gmail.show.1, "alertPrimaryOnly": gmail.primary_only.1});
+            let params = json!({
+                "id": id,
+                "showGmailCategories": gmail.show.1,
+                "alertPrimaryOnly": gmail.primary_only.1,
+                "showGmailAllMail": gmail.all_mail.1,
+            });
             if let Err(e) = app.execute("account.edit", params) {
                 self.error = e;
                 return false;
             }
-            self.gmail = Some(GmailSwitches { show: (gmail.show.1, gmail.show.1), primary_only: (gmail.primary_only.1, gmail.primary_only.1) });
+            self.gmail = Some(GmailSwitches {
+                show: (gmail.show.1, gmail.show.1),
+                primary_only: (gmail.primary_only.1, gmail.primary_only.1),
+                all_mail: (gmail.all_mail.1, gmail.all_mail.1),
+            });
         }
         // A window of mail kept offline: a shorter one asks first, in a question of its own (#143).
         if let Some(keep) = self.keep_offline.filter(|(was, keep)| was != keep).map(|(_, keep)| keep) {
@@ -2572,6 +2582,9 @@ impl AccountSetup {
                     .on_hover_text(tl!("Primary, Social, Promotions, Updates and Forums, as Gmail sorts your Inbox. Your mail stays in the Inbox."));
                 ui.checkbox(&mut gmail.primary_only.1, tl!("Desktop alerts only for mail in Primary")).on_hover_text(tl!(
                     "New mail Gmail puts in Social, Promotions, Updates or Forums arrives without an alert, unless a rule of yours shows one for it."
+                ));
+                ui.checkbox(&mut gmail.all_mail.1, tl!("Show archived mail from Gmail's All Mail in Archive")).on_hover_text(tl!(
+                    "Mail in [Gmail]/All Mail that is not in Inbox, Sent, Drafts, Trash or Spam appears in Archive."
                 ));
             }
         });
