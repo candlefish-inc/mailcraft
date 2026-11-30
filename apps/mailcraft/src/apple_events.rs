@@ -47,7 +47,14 @@ pub fn poll(inbox: &Inbox, app: &mut MailApp, ctx: &egui::Context) {
                     app.open_from_system(p);
                 }
             }
+            Event::OpenUrl(url) => {
+                app.open_from_system(&url);
+            }
             Event::Quit => crate::quit::request(ctx),
         }
     }
 }
+
+#[cfg(test)]
+#[path = "apple_events_tests.rs"]
+mod apple_events_tests;

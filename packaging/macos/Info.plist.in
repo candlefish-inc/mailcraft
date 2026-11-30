@@ -46,11 +46,24 @@
   <string>Copyright © the MailCraft authors. MIT OR Apache-2.0.</string>
 
   <!-- Files MailCraft opens: messages, calendars, contact cards (the system's own type
-       declarations). LSHandlerRank Alternate: MailCraft is offered in Open With and in the
-       system's choice of program, and never becomes what opens them unless the owner chooses it.
-       A second start is the Finder's open-documents event to the running app (apple_events.rs).
-       No CFBundleURLTypes for mailto: yet: a link arrives as a GetURL Apple event, which the app
-       can't receive until fmv-macos-events hands it on (#505). -->
+       declarations), and mailto: URLs. LSHandlerRank Alternate: MailCraft is offered in Open With
+       and in the system's choice of program, and never becomes what opens them unless the owner
+       chooses it. Finder's open-documents and GetURL events reach apple_events.rs (#505). -->
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key>
+      <string>Email Address URL</string>
+      <key>CFBundleTypeRole</key>
+      <string>Editor</string>
+      <key>LSHandlerRank</key>
+      <string>Alternate</string>
+      <key>CFBundleURLSchemes</key>
+      <array>
+        <string>mailto</string>
+      </array>
+    </dict>
+  </array>
   <key>CFBundleDocumentTypes</key>
   <array>
     <dict>

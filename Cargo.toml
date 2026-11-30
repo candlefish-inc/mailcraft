@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "apps/*", "xtask"]
 # The phone apps are Gradle (and Xcode) projects, not crates: they only hold the generator of the
 # bindings (its own lock file).
-exclude = ["apps/mailcraft-android"]
+exclude = ["apps/mailcraft-android", "vendor/fmv-macos-events"]
 default-members = ["crates/*", "apps/mailcraft", "apps/mailcraft-cli", "xtask"]
 
 [workspace.package]
@@ -187,6 +187,7 @@ codegen-units = 16
 debug = 0
 
 [patch.crates-io]
+fmv-macos-events = { path = "vendor/fmv-macos-events" }
 # winit 0.30.13 with two patches, each dropped when winit itself has it: an activation token that
 # names the latest click, which KWin needs before it brings the browser forward (#144); and
 # Wayland file drops plus the clipboard on winit's one data device (rust-windowing/winit#4729),
