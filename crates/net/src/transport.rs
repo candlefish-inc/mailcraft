@@ -11,8 +11,8 @@
 
 use std::io::{ErrorKind, Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpStream, ToSocketAddrs};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use mailcraft_model::{Security, Server};
@@ -47,7 +47,21 @@ const FAREWELL_TIMEOUT: Duration = Duration::from_secs(5);
 /// Most addresses of one server that are tried.
 const MAX_ADDRESSES: usize = 8;
 /// Most time spent on one address when an untried address of the other IP family follows (RFC 8305).
-const FAMILY_FALLBACK_CAP: Duration = Duration::from_secs(2);
+const FAMILY_FALLBACK_CAP: Duration = Duration::from_millis(500);
+/// How long the last working dual-stack IP family is preferred before probing the resolver's order again.
+const FAMILY_PREFERENCE_TTL: Duration = Duration::from_secs(300);
+
+static PREFERRED_FAMILY: Mutex<Option<(bool, Instant)>> = Mutex::new(None);
+
+fn preferred_ipv6() -> Option<bool> {
+    let guard = PREFERRED_FAMILY.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    guard.and_then(|(is_v6, since)| (since.elapsed() < FAMILY_PREFERENCE_TTL).then_some(is_v6))
+}
+
+fn remember_preferred_family(is_ipv6: bool) {
+    let mut guard = PREFERRED_FAMILY.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    *guard = Some((is_ipv6, Instant::now()));
+}
 
 /// What a read or a write fails with once the flag its connection [watches](Stream::watch) is set.
 pub(crate) const STOPPED: &str = "Send/Receive was stopped";
@@ -294,9 +308,9 @@ pub(crate) fn upgrade<'a>(stream: Stream<'a>, host: &str) -> Result<Stream<'a>, 
     Ok(secured)
 }
 
-/// Alternate IPv6 and IPv4 addresses while keeping the resolver's preferred family first, so
-/// `MAX_ADDRESSES` never drops every IPv4 fallback behind eight `AAAA` records (RFC 8305).
-fn interleave_address_families(addresses: impl IntoIterator<Item = SocketAddr>) -> Vec<SocketAddr> {
+/// Alternate IPv6 and IPv4 addresses while keeping the preferred (or resolver-first) family first,
+/// so `MAX_ADDRESSES` never drops every IPv4 fallback behind eight `AAAA` records (RFC 8305).
+fn interleave_address_families_with_preference(addresses: impl IntoIterator<Item = SocketAddr>, prefer_ipv6: Option<bool>) -> Vec<SocketAddr> {
     let mut v6 = Vec::new();
     let mut v4 = Vec::new();
     let mut first_is_v6 = None;
@@ -310,7 +324,8 @@ fn interleave_address_families(addresses: impl IntoIterator<Item = SocketAddr>) 
             v4.push(addr);
         }
     }
-    let (mut primary, mut secondary) = if first_is_v6 == Some(false) { (v4.into_iter(), v6.into_iter()) } else { (v6.into_iter(), v4.into_iter()) };
+    let start_v6 = prefer_ipv6.or(first_is_v6).unwrap_or(true);
+    let (mut primary, mut secondary) = if start_v6 { (v6.into_iter(), v4.into_iter()) } else { (v4.into_iter(), v6.into_iter()) };
     let mut out = Vec::with_capacity(primary.len().saturating_add(secondary.len()));
     loop {
         match (primary.next(), secondary.next()) {
@@ -326,21 +341,32 @@ fn interleave_address_families(addresses: impl IntoIterator<Item = SocketAddr>) 
     out
 }
 
+#[cfg(test)]
+fn interleave_address_families(addresses: impl IntoIterator<Item = SocketAddr>) -> Vec<SocketAddr> {
+    interleave_address_families_with_preference(addresses, None)
+}
+
 /// A TCP connection with timeouts: `connect` for connecting, over all of the server's addresses,
 /// and `io` for each read and write after. With `loopback_only`, whatever the name resolves to,
 /// only addresses of this machine are connected to.
 fn dial(host: &str, port: u16, loopback_only: bool, connect: Duration, io: Duration) -> Result<TcpStream, NetError> {
     let failed = |reason: Text| NetError::Connect { host: host.to_string(), reason };
-    let addresses: Vec<SocketAddr> = interleave_address_families(
-        (host, port)
-            .to_socket_addrs()
-            .map_err(|_| failed(said!("the name couldn't be looked up")))?
-            .filter(|a| !loopback_only || a.ip().is_loopback()),
-    )
-    .into_iter()
-    .take(MAX_ADDRESSES)
-    .collect();
+    let raw_addrs: Vec<SocketAddr> = (host, port)
+        .to_socket_addrs()
+        .map_err(|_| failed(said!("the name couldn't be looked up")))?
+        .filter(|a| !loopback_only || a.ip().is_loopback())
+        .collect();
+    let dual_non_loopback =
+        raw_addrs.iter().any(|a| !a.ip().is_loopback() && a.is_ipv6()) && raw_addrs.iter().any(|a| !a.ip().is_loopback() && a.is_ipv4());
+    let prefer_v6 = if dual_non_loopback { preferred_ipv6() } else { None };
+    let addresses: Vec<SocketAddr> = interleave_address_families_with_preference(raw_addrs, prefer_v6).into_iter().take(MAX_ADDRESSES).collect();
     let tcp = connect_first(&addresses, connect).map_err(failed)?;
+    if dual_non_loopback
+        && let Ok(peer) = tcp.peer_addr()
+        && !peer.ip().is_loopback()
+    {
+        remember_preferred_family(peer.is_ipv6());
+    }
     // No time at all would mean "wait for ever".
     let io = Some(io.max(Duration::from_millis(1)));
     // Without timeouts a silent server would hang the thread: no connection then.
@@ -383,9 +409,11 @@ fn connect_resolved<T>(
         // promptly to IPv4. Fast failures leave their unused time for the next address.
         let remaining = u32::try_from(count.saturating_sub(index)).unwrap_or(1).max(1);
         let share = (left / remaining).max(Duration::from_nanos(1));
+        let already_tried_other_family = addresses[..index].iter().any(|prev| prev.is_ipv6() != address.is_ipv6());
         let other_family_ahead =
             addresses.get(index.saturating_add(1)..count).is_some_and(|rest| rest.iter().any(|next| next.is_ipv6() != address.is_ipv6()));
-        let attempt = if other_family_ahead { share.min(FAMILY_FALLBACK_CAP).max(Duration::from_nanos(1)) } else { share };
+        let attempt =
+            if !already_tried_other_family && other_family_ahead { share.min(FAMILY_FALLBACK_CAP).max(Duration::from_nanos(1)) } else { share };
         match connector(address, attempt) {
             Ok(connection) => return Ok(connection),
             Err(error) => {

@@ -265,4 +265,6 @@ fn interleaving_respects_ipv4_first_resolver_order() {
     let v4 = SocketAddr::from(([198, 51, 100, 7], 993));
     let v6 = SocketAddr::from(([0x2001, 0xdb8, 0, 0, 0, 0, 0, 9], 993));
     assert_eq!(interleave_address_families([v4, v6]), vec![v4, v6]);
+    assert_eq!(interleave_address_families_with_preference([v6, v4], Some(false)), vec![v4, v6]);
+    assert_eq!(interleave_address_families_with_preference([v4, v6], Some(true)), vec![v6, v4]);
 }
