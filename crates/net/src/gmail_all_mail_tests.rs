@@ -70,12 +70,7 @@ fn plan_with_all_mail_maps_all_flag_to_archive_only_when_enabled() {
 #[test]
 fn gmail_all_mail_syncs_only_archived_messages_and_tracks_retroactive_archive_and_unarchive() {
     let inbox_msgs = vec![msg(1, "Still in inbox"), msg(2, "Will archive later")];
-    let all_msgs = vec![
-        msg(1, "Still in inbox"),
-        msg(2, "Will archive later"),
-        msg(3, "Sent copy"),
-        msg(4, "Already archived"),
-    ];
+    let all_msgs = vec![msg(1, "Still in inbox"), msg(2, "Will archive later"), msg(3, "Sent copy"), msg(4, "Already archived")];
     let imap = Fake::imap(ImapWorld {
         user: "ada".into(),
         password: TEST_PW.into(),

@@ -2583,9 +2583,8 @@ impl AccountSetup {
                 ui.checkbox(&mut gmail.primary_only.1, tl!("Desktop alerts only for mail in Primary")).on_hover_text(tl!(
                     "New mail Gmail puts in Social, Promotions, Updates or Forums arrives without an alert, unless a rule of yours shows one for it."
                 ));
-                ui.checkbox(&mut gmail.all_mail.1, tl!("Show archived mail from Gmail's All Mail in Archive")).on_hover_text(tl!(
-                    "Mail in [Gmail]/All Mail that is not in Inbox, Sent, Drafts, Trash or Spam appears in Archive."
-                ));
+                ui.checkbox(&mut gmail.all_mail.1, tl!("Show archived mail from Gmail's All Mail in Archive"))
+                    .on_hover_text(tl!("Mail in [Gmail]/All Mail that is not in Inbox, Sent, Drafts, Trash or Spam appears in Archive."));
             }
         });
         problem(ui, &self.error);

@@ -687,7 +687,12 @@ fn planned<'a>(mailboxes: &'a [Mailbox], tied: &[(&str, FolderKind)], microsoft:
     planned_with(mailboxes, tied, microsoft, false)
 }
 
-fn planned_with<'a>(mailboxes: &'a [Mailbox], tied: &[(&str, FolderKind)], microsoft: bool, include_all_mail: bool) -> Vec<(&'a Mailbox, FolderKind)> {
+fn planned_with<'a>(
+    mailboxes: &'a [Mailbox],
+    tied: &[(&str, FolderKind)],
+    microsoft: bool,
+    include_all_mail: bool,
+) -> Vec<(&'a Mailbox, FolderKind)> {
     let mut plan = kinds::plan_with(mailboxes, tied, include_all_mail);
     if is_exchange(mailboxes, microsoft) {
         let followed: HashSet<&str> = tied.iter().map(|(remote, _)| *remote).collect();
@@ -1302,9 +1307,7 @@ impl FolderSync<'_> {
             .filter(|uid| {
                 // Numbered anew, what was counted of the old numbers means nothing (#1581).
                 let counted = !reset && self.failing(*uid);
-                (*uid > uid_seen || *uid < uid_from || counted || self.gmail_archive)
-                    && !known.contains(uid)
-                    && (reset || !self.given_up(*uid))
+                (*uid > uid_seen || *uid < uid_from || counted || self.gmail_archive) && !known.contains(uid) && (reset || !self.given_up(*uid))
             })
             .collect();
         // How far the mailbox is read while messages are still to come.

@@ -168,9 +168,7 @@ pub fn is_gmail_host(host: &str) -> bool {
 /// not an archived-only message in `[Gmail]/All Mail`.
 pub fn is_gmail_non_archive_system_label(label: &str) -> bool {
     let trimmed = label.trim();
-    ["\\Inbox", "\\Sent", "\\Draft", "\\Drafts", "\\Trash", "\\Junk", "\\Spam"]
-        .iter()
-        .any(|sys| trimmed.eq_ignore_ascii_case(sys))
+    ["\\Inbox", "\\Sent", "\\Draft", "\\Drafts", "\\Trash", "\\Junk", "\\Spam"].iter().any(|sys| trimmed.eq_ignore_ascii_case(sys))
 }
 
 impl Account {

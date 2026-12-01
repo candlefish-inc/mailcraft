@@ -19,12 +19,7 @@ fn get_url_apple_event_opens_mailto_compose() {
     let ctx = egui::Context::default();
     poll(&inbox, &mut app, &ctx);
 
-    let draft = app
-        .session
-        .compose
-        .as_ref()
-        .or_else(|| app.session.composing.first())
-        .expect("compose draft opened from mailto Apple Event");
+    let draft = app.session.compose.as_ref().or_else(|| app.session.composing.first()).expect("compose draft opened from mailto Apple Event");
     assert_eq!(draft.subject, "Quarterly Update");
     assert!(draft.to.contains("avery@example.org"), "unexpected to: {:?}", draft.to);
     let body_dbg = format!("{:?}", draft.body.text());

@@ -46,6 +46,8 @@ const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(30);
 const FAREWELL_TIMEOUT: Duration = Duration::from_secs(5);
 /// Most addresses of one server that are tried.
 const MAX_ADDRESSES: usize = 8;
+/// Most time spent on one address when an untried address of the other IP family follows (RFC 8305).
+const FAMILY_FALLBACK_CAP: Duration = Duration::from_secs(2);
 
 /// What a read or a write fails with once the flag its connection [watches](Stream::watch) is set.
 pub(crate) const STOPPED: &str = "Send/Receive was stopped";
@@ -292,17 +294,52 @@ pub(crate) fn upgrade<'a>(stream: Stream<'a>, host: &str) -> Result<Stream<'a>, 
     Ok(secured)
 }
 
+/// Alternate IPv6 and IPv4 addresses while keeping the resolver's preferred family first, so
+/// `MAX_ADDRESSES` never drops every IPv4 fallback behind eight `AAAA` records (RFC 8305).
+fn interleave_address_families(addresses: impl IntoIterator<Item = SocketAddr>) -> Vec<SocketAddr> {
+    let mut v6 = Vec::new();
+    let mut v4 = Vec::new();
+    let mut first_is_v6 = None;
+    for addr in addresses {
+        if first_is_v6.is_none() {
+            first_is_v6 = Some(addr.is_ipv6());
+        }
+        if addr.is_ipv6() {
+            v6.push(addr);
+        } else {
+            v4.push(addr);
+        }
+    }
+    let (mut primary, mut secondary) = if first_is_v6 == Some(false) { (v4.into_iter(), v6.into_iter()) } else { (v6.into_iter(), v4.into_iter()) };
+    let mut out = Vec::with_capacity(primary.len().saturating_add(secondary.len()));
+    loop {
+        match (primary.next(), secondary.next()) {
+            (Some(a), Some(b)) => {
+                out.push(a);
+                out.push(b);
+            }
+            (Some(a), None) => out.push(a),
+            (None, Some(b)) => out.push(b),
+            (None, None) => break,
+        }
+    }
+    out
+}
+
 /// A TCP connection with timeouts: `connect` for connecting, over all of the server's addresses,
 /// and `io` for each read and write after. With `loopback_only`, whatever the name resolves to,
 /// only addresses of this machine are connected to.
 fn dial(host: &str, port: u16, loopback_only: bool, connect: Duration, io: Duration) -> Result<TcpStream, NetError> {
     let failed = |reason: Text| NetError::Connect { host: host.to_string(), reason };
-    let addresses: Vec<SocketAddr> = (host, port)
-        .to_socket_addrs()
-        .map_err(|_| failed(said!("the name couldn't be looked up")))?
-        .filter(|a| !loopback_only || a.ip().is_loopback())
-        .take(MAX_ADDRESSES)
-        .collect();
+    let addresses: Vec<SocketAddr> = interleave_address_families(
+        (host, port)
+            .to_socket_addrs()
+            .map_err(|_| failed(said!("the name couldn't be looked up")))?
+            .filter(|a| !loopback_only || a.ip().is_loopback()),
+    )
+    .into_iter()
+    .take(MAX_ADDRESSES)
+    .collect();
     let tcp = connect_first(&addresses, connect).map_err(failed)?;
     // No time at all would mean "wait for ever".
     let io = Some(io.max(Duration::from_millis(1)));
@@ -341,10 +378,14 @@ fn connect_resolved<T>(
             break;
         }
         // One unreachable DNS result must not consume the entire connection deadline. Divide
-        // the remaining budget among the remaining bounded attempts. Fast failures leave their
-        // unused time for the next address; the final address gets all remaining time.
+        // the remaining budget among the remaining bounded attempts, and cap an attempt when an
+        // untried address of the opposite IP family follows so a blackholed IPv6 route falls back
+        // promptly to IPv4. Fast failures leave their unused time for the next address.
         let remaining = u32::try_from(count.saturating_sub(index)).unwrap_or(1).max(1);
-        let attempt = (left / remaining).max(Duration::from_nanos(1));
+        let share = (left / remaining).max(Duration::from_nanos(1));
+        let other_family_ahead =
+            addresses.get(index.saturating_add(1)..count).is_some_and(|rest| rest.iter().any(|next| next.is_ipv6() != address.is_ipv6()));
+        let attempt = if other_family_ahead { share.min(FAMILY_FALLBACK_CAP).max(Duration::from_nanos(1)) } else { share };
         match connector(address, attempt) {
             Ok(connection) => return Ok(connection),
             Err(error) => {

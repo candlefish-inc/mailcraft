@@ -18,10 +18,10 @@ pub fn store() -> Option<std::sync::Arc<dyn SecretStore>> {
     #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux", target_os = "freebsd"))]
     {
         let os_store: std::sync::Arc<dyn SecretStore> = std::sync::Arc::new(os::OsStore::default());
-        return match file {
+        match file {
             Some(file) => Some(std::sync::Arc::new(FileFirstStore { file, fallback: os_store })),
             None => Some(os_store),
-        };
+        }
     }
     #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux", target_os = "freebsd")))]
     {

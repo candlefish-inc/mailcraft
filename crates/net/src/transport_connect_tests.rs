@@ -226,3 +226,43 @@ fn fallback_reaches_a_real_loopback_socket_after_a_simulated_blackhole() {
     let (_peer, _) = listener.accept().unwrap();
     assert_eq!(calls, 2);
 }
+
+#[test]
+fn interleaving_preserves_ipv4_fallback_behind_eight_blackholed_ipv6_records() {
+    let v6: Vec<SocketAddr> = (0..8).map(|i| SocketAddr::from(([0x2001, 0xdb8, 0, 0, 0, 0, 0, i + 1], 443))).collect();
+    let v4: Vec<SocketAddr> = (0..4).map(|i| SocketAddr::from(([203, 0, 113, i + 1], 443))).collect();
+    let ordered: Vec<SocketAddr> =
+        interleave_address_families(v6.iter().copied().chain(v4.iter().copied())).into_iter().take(MAX_ADDRESSES).collect();
+    assert_eq!(ordered.len(), MAX_ADDRESSES);
+    assert_eq!(ordered[0], v6[0]);
+    assert_eq!(ordered[1], v4[0]);
+    assert_eq!(ordered.iter().filter(|a| a.is_ipv4()).count(), 4);
+
+    let spent = Cell::new(Duration::ZERO);
+    let mut attempts = Vec::new();
+    let result = connect_resolved(
+        &ordered,
+        Duration::from_secs(20),
+        |address, timeout| {
+            attempts.push((*address, timeout));
+            if address.is_ipv6() {
+                spent.set(spent.get() + timeout);
+                Err(ErrorKind::TimedOut.into())
+            } else {
+                Ok(*address)
+            }
+        },
+        || spent.get(),
+    );
+    assert_eq!(result, Ok(v4[0]));
+    assert_eq!(attempts.len(), 2);
+    assert_eq!(attempts[0], (v6[0], FAMILY_FALLBACK_CAP));
+    assert!(attempts[1].1 >= Duration::from_secs(2));
+}
+
+#[test]
+fn interleaving_respects_ipv4_first_resolver_order() {
+    let v4 = SocketAddr::from(([198, 51, 100, 7], 993));
+    let v6 = SocketAddr::from(([0x2001, 0xdb8, 0, 0, 0, 0, 0, 9], 993));
+    assert_eq!(interleave_address_families([v4, v6]), vec![v4, v6]);
+}

@@ -139,7 +139,5 @@ impl SecretStore for FileSecretStore {
 /// Look up an account's stored secret (`"refresh"` or `"password"`), checking the server-bound key
 /// first and the legacy address-only key second.
 pub fn lookup_account_secret(store: &dyn SecretStore, kind: &str, account: &mailcraft_model::Account) -> Option<String> {
-    store
-        .get(&secret_key(kind, account))
-        .or_else(|| store.get(&legacy_secret_key(kind, &account.email)))
+    store.get(&secret_key(kind, account)).or_else(|| store.get(&legacy_secret_key(kind, &account.email)))
 }

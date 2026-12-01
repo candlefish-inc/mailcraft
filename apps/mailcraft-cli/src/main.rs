@@ -638,17 +638,15 @@ fn run(args: &[String]) -> Result<(), Failure> {
                                 oauth.client_id = std::env::var(variable).unwrap_or_else(|_| built_in.to_string());
                             }
                             let file_store = mailcraft_host::file_store::FileSecretStore::from_env_or_default();
-                            let stored_refresh = file_store
-                                .as_ref()
-                                .and_then(|st| mailcraft_host::file_store::lookup_account_secret(st, "refresh", &request.account));
+                            let stored_refresh =
+                                file_store.as_ref().and_then(|st| mailcraft_host::file_store::lookup_account_secret(st, "refresh", &request.account));
                             let tokens = match stored_refresh {
                                 Some(ref_tok) => {
                                     let refreshed = match oauth.provider {
                                         mailcraft_model::OAuthProvider::Microsoft => mailcraft_net::oauth::refresh(&oauth, &ref_tok),
                                         mailcraft_model::OAuthProvider::Google => {
                                             let default = option_env!("MAILCRAFT_GOOGLE_CLIENT_SECRET").unwrap_or_default();
-                                            let secret =
-                                                std::env::var("MAILCRAFT_GOOGLE_CLIENT_SECRET").unwrap_or_else(|_| default.to_string());
+                                            let secret = std::env::var("MAILCRAFT_GOOGLE_CLIENT_SECRET").unwrap_or_else(|_| default.to_string());
                                             mailcraft_net::oauth::refresh_google_at(
                                                 &mailcraft_net::oauth::Endpoints::of(&oauth),
                                                 &oauth,
@@ -684,8 +682,7 @@ fn run(args: &[String]) -> Result<(), Failure> {
                                         }
                                         mailcraft_model::OAuthProvider::Google => {
                                             let default = option_env!("MAILCRAFT_GOOGLE_CLIENT_SECRET").unwrap_or_default();
-                                            let secret =
-                                                std::env::var("MAILCRAFT_GOOGLE_CLIENT_SECRET").unwrap_or_else(|_| default.to_string());
+                                            let secret = std::env::var("MAILCRAFT_GOOGLE_CLIENT_SECRET").unwrap_or_else(|_| default.to_string());
                                             mailcraft_net::oauth::sign_in_google_at(
                                                 &mailcraft_net::oauth::Endpoints::of(&oauth),
                                                 &oauth,
