@@ -26,6 +26,26 @@ updates:
     groups:
       crates:
         patterns: ["*"]
+        # Crates whose next release changes their API come one per pull request, so one
+        # migration (the RustCrypto `cipher` 0.5 move behind aes-gcm 0.11, aes-kw 0.3, hkdf 0.13
+        # and x25519-dalek 3, or jiff 1, pgp 0.22, egui 0.38, windows 0.101) can't hold back
+        # every compatible bump; the Dec 2026 groups (#11, #12) bundled them and failed to build.
+        exclude-patterns:
+          - "jiff"
+          - "pgp"
+          - "egui*"
+          - "epaint"
+          - "eframe"
+          - "uniffi*"
+          - "aes-gcm"
+          - "aes-kw"
+          - "hkdf"
+          - "x25519-dalek"
+          - "muda"
+          - "spellkit"
+          - "tray-icon"
+          - "windows*"
+          - "resvg"
     # The OpenPGP crypto crates move together, by hand: a new `sha2`, `sha1`, `sha3` or `rand`
     # needs a `digest` and `rand_core` that `mailcraft-openpgp`'s `rsa` 0.9 doesn't take, so a
     # bump on its own doesn't build (#955). Lift this once #988 has moved them.
@@ -53,6 +73,26 @@ updates:
     groups:
       fuzz-crates:
         patterns: ["*"]
+        # Crates whose next release changes their API come one per pull request, so one
+        # migration (the RustCrypto `cipher` 0.5 move behind aes-gcm 0.11, aes-kw 0.3, hkdf 0.13
+        # and x25519-dalek 3, or jiff 1, pgp 0.22, egui 0.38, windows 0.101) can't hold back
+        # every compatible bump; the Dec 2026 groups (#11, #12) bundled them and failed to build.
+        exclude-patterns:
+          - "jiff"
+          - "pgp"
+          - "egui*"
+          - "epaint"
+          - "eframe"
+          - "uniffi*"
+          - "aes-gcm"
+          - "aes-kw"
+          - "hkdf"
+          - "x25519-dalek"
+          - "muda"
+          - "spellkit"
+          - "tray-icon"
+          - "windows*"
+          - "resvg"
     # The same crypto crates as above, for the same reason (#988).
     ignore:
       - dependency-name: "sha1"
