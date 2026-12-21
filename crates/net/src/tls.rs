@@ -81,6 +81,9 @@ pub(crate) fn pinned_config(pin: Option<[u8; 32]>) -> Result<(Arc<ClientConfig>,
 }
 
 fn provider() -> Arc<CryptoProvider> {
+    // rustls 0.23.48 deprecated ring::default_provider for lacking post-quantum support;
+    // the workspace intentionally selects ring (Cargo.toml) for cross-platform builds.
+    #[allow(deprecated)]
     Arc::new(rustls::crypto::ring::default_provider())
 }
 
