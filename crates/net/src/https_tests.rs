@@ -90,9 +90,10 @@ fn self_signed(names: &[&str], from: i32, to: i32) -> (Arc<ServerConfig>, Vec<u8
     params.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
     params.not_before = rcgen::date_time_ymd(from, 1, 1);
     params.not_after = rcgen::date_time_ymd(to, 1, 1);
-    let key = KeyPair::generate().unwrap();
+    let key = KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap();
     let cert = params.self_signed(&key).unwrap();
     let der = cert.der().to_vec();
+    #[allow(deprecated)]
     let config = ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
         .with_safe_default_protocol_versions()
         .unwrap()
@@ -289,6 +290,7 @@ fn a_server_that_shows_the_chosen_certificate_but_cannot_sign_with_its_key_is_re
     let (_, der) = self_signed(&["localhost"], year() - 1, year() + 1);
     // The right certificate on the wire, the signature of a stranger's key.
     let stranger = KeyPair::generate().unwrap();
+    #[allow(deprecated)]
     let provider = rustls::crypto::ring::default_provider();
     let key = provider.key_provider.load_private_key(PrivatePkcs8KeyDer::from(stranger.serialize_der()).into()).unwrap();
     let certified = rustls::sign::CertifiedKey::new(vec![CertificateDer::from(der.clone())], key);
